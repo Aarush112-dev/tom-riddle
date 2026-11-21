@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: "Cormorant Garamond", Georgia, serif;
+    --font-ui: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #0b0a09;
+    color: #ede6d6;
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-ui {
+  font-family: var(--font-ui);
+}
+
+/* Custom subtle scrollbars for drawers and 2D parchment */
+.diary-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.diary-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.diary-scroll::-webkit-scrollbar-thumb {
+  background: rgba(196, 168, 114, 0.25);
+  border-radius: 3px;
+}
+
+.diary-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(196, 168, 114, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

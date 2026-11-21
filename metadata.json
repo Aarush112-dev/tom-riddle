@@ -1,0 +1,6 @@
+{
+  "name": "Tom Riddle's Diary",
+  "description": "An immersive 3D magical artefact powered by persistent memory and living parchment.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

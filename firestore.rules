@@ -1,0 +1,247 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp;
+    }
+
+    function isValidEmbedding(arr) {
+      return arr is list && arr.size() <= 256 && (arr.size() == 0 || arr[0] is number);
+    }
+
+    function isValidStrokes(arr) {
+      return arr is list && arr.size() <= 400 && (arr.size() == 0 || arr[0] is map);
+    }
+
+    function isValidTopics(arr) {
+      return arr is list && arr.size() <= 12 && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 80));
+    }
+
+    // 3. Entity Validators
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 200
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll(['ownerId', 'diaryAppearance', 'environment', 'typography', 'personality', 'sound', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'diaryAppearance', 'environment', 'typography', 'writingPen', 'personality', 'sound', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.diaryAppearance is map && data.diaryAppearance.keys().size() <= 24
+        && data.environment is map && data.environment.keys().size() <= 24
+        && data.typography is map && data.typography.keys().size() <= 24
+        && (!('writingPen' in data) || (data.writingPen is map && data.writingPen.keys().size() <= 12))
+        && data.personality is map && data.personality.keys().size() <= 24
+        && data.sound is map && data.sound.keys().size() <= 16
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDiaryEntry(data, userId, entryId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'author', 'content', 'pageNumber', 'spreadIndex',
+          'inkColor', 'fontFamily', 'wordCount', 'displayTimestamp', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'author', 'content', 'pageNumber', 'spreadIndex',
+          'inkColor', 'fontFamily', 'wordCount', 'displayTimestamp', 'embedding', 'strokes', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == entryId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.author in ['user', 'tom']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 20000
+        && data.pageNumber is int && data.pageNumber >= 1 && data.pageNumber <= 9999
+        && data.spreadIndex is int && data.spreadIndex >= 0 && data.spreadIndex <= 5000
+        && data.inkColor is string && data.inkColor.size() >= 1 && data.inkColor.size() <= 32
+        && data.fontFamily is string && data.fontFamily.size() >= 1 && data.fontFamily.size() <= 64
+        && data.wordCount is int && data.wordCount >= 0 && data.wordCount <= 10000
+        && data.displayTimestamp is number && data.displayTimestamp >= 0
+        && (!('embedding' in data) || isValidEmbedding(data.embedding))
+        && (!('strokes' in data) || isValidStrokes(data.strokes))
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDiaryMemory(data, userId, memoryId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'category', 'content', 'importance', 'sourceEntryId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'category', 'content', 'importance', 'sourceEntryId', 'embedding', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == memoryId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.category in ['interest', 'person', 'experience', 'preference', 'project', 'fact']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 1000
+        && data.importance is number && data.importance >= 1 && data.importance <= 10
+        && data.sourceEntryId is string && data.sourceEntryId.size() <= 128
+        && (!('embedding' in data) || isValidEmbedding(data.embedding))
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConversationSummary(data, userId, summaryId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'summary', 'entryCount', 'topics', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'summary', 'entryCount', 'topics', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == summaryId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 4000
+        && data.entryCount is int && data.entryCount >= 1 && data.entryCount <= 10000
+        && isValidTopics(data.topics)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // 4. Collection Rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /settings/{settingId} {
+        allow get: if isValidId(userId) && isValidId(settingId) && settingId == 'preferences' && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && isValidId(settingId)
+          && settingId == 'preferences'
+          && isOwner(userId)
+          && isValidUserSettings(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(settingId)
+          && settingId == 'preferences'
+          && isOwner(userId)
+          && isValidUserSettings(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'diaryAppearance', 'environment', 'typography', 'writingPen', 'personality', 'sound', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+      }
+
+      match /entries/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidDiaryEntry(incoming(), userId, entryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidDiaryEntry(incoming(), userId, entryId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().author == existing().author
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'content', 'pageNumber', 'spreadIndex', 'inkColor', 'fontFamily',
+            'wordCount', 'displayTimestamp', 'embedding', 'strokes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+      }
+
+      match /memories/{memoryId} {
+        allow get: if isValidId(userId) && isValidId(memoryId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(memoryId)
+          && isOwner(userId)
+          && isValidDiaryMemory(incoming(), userId, memoryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(memoryId)
+          && isOwner(userId)
+          && isValidDiaryMemory(incoming(), userId, memoryId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'category', 'content', 'importance', 'embedding', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(memoryId) && isOwner(userId);
+      }
+
+      match /summaries/{summaryId} {
+        allow get: if isValidId(userId) && isValidId(summaryId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(summaryId)
+          && isOwner(userId)
+          && isValidConversationSummary(incoming(), userId, summaryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(summaryId)
+          && isOwner(userId)
+          && isValidConversationSummary(incoming(), userId, summaryId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'summary', 'entryCount', 'topics', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(summaryId) && isOwner(userId);
+      }
+    }
+  }
+}
