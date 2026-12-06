@@ -611,8 +611,8 @@ export function CustomisationDrawer() {
               <SliderRow
                 label="Nib Stroke Width"
                 value={settings.writingPen.strokeWidth}
-                min={1.6}
-                max={8.0}
+                min={2.5}
+                max={12.0}
                 step={0.2}
                 onChange={(v) =>
                   updateSettings((prev) => ({
@@ -670,6 +670,19 @@ export function CustomisationDrawer() {
                   ))}
                 </select>
               </label>
+              <SliderRow
+                label="Handwriting Size (px)"
+                value={settings.typography.userFontSize}
+                min={18}
+                max={38}
+                step={1}
+                onChange={(v) =>
+                  updateSettings((prev) => ({
+                    ...prev,
+                    typography: { ...prev.typography, userFontSize: v },
+                  }))
+                }
+              />
             </div>
 
             <div className="space-y-3 border border-[#c4a872]/15 bg-[#16130f] p-3.5">
@@ -717,8 +730,8 @@ export function CustomisationDrawer() {
               <SliderRow
                 label="Font Size (px)"
                 value={settings.typography.tomFontSize}
-                min={16}
-                max={26}
+                min={18}
+                max={38}
                 step={1}
                 onChange={(v) =>
                   updateSettings((prev) => ({
@@ -823,6 +836,29 @@ export function CustomisationDrawer() {
 
         {tab === 'personality' && (
           <>
+            {settings.hogwartsHouse !== 'Unsorted' && (
+              <div className="border border-[#c4a872]/25 bg-[#17130f] p-3.5">
+                <div className="flex items-center justify-between">
+                  <p className="font-medium text-[#eadbc0]">
+                    Active Bond: {settings.hogwartsHouse} · {settings.wandWood} Wand
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveDrawer('house')}
+                    className="text-[11px] text-[#c4a872] underline underline-offset-2 hover:text-[#f5ebd6]"
+                  >
+                    View
+                  </button>
+                </div>
+                <p className="mt-1 text-[11px] text-[#a5967e]">
+                  {settings.wandLength} {settings.wandWood}, {settings.wandCore}
+                </p>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[#cfc1a5]">
+                  {settings.wandPerk}
+                </p>
+              </div>
+            )}
+
             <div>
               <p className="mb-2 text-[11px] text-[#a5967e]">Character Disposition</p>
               <div className="grid grid-cols-2 gap-2">

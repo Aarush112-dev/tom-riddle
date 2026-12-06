@@ -2,6 +2,7 @@ import {
   DiaryAppearanceSettings,
   DiarySettings,
   EnvironmentPresetId,
+  HogwartsHouse,
   PersonalitySettings,
   TomPersonalityPreset,
 } from '../types/diary';
@@ -232,18 +233,18 @@ export const DEFAULT_SETTINGS: DiarySettings = {
     fallback2D: false,
   },
   typography: {
-    userFont: 'La Belle Aurore',
-    userFontSize: 22,
-    userInkColor: '#120e0b',
-    userLineSpacing: 1.54,
+    userFont: 'Caveat',
+    userFontSize: 28,
+    userInkColor: '#000000',
+    userLineSpacing: 1.46,
     userAlignment: 'left',
     tomFont: 'Marck Script',
-    tomFontSize: 22,
-    tomInkColor: '#101814',
-    tomLineSpacing: 1.58,
+    tomFontSize: 28,
+    tomInkColor: '#000000',
+    tomLineSpacing: 1.48,
     tomAlignment: 'left',
     writingSpeed: 1.15,
-    inkSpread: 0.45,
+    inkSpread: 0.35,
     animationIntensity: 0.75,
     magicalEffects: true,
     quillEnabled: true,
@@ -251,9 +252,9 @@ export const DEFAULT_SETTINGS: DiarySettings = {
     cursorMode: 'quill',
   },
   writingPen: {
-    inkColor: '#120e0b',
-    strokeWidth: 4.0,
-    inkOpacity: 0.98,
+    inkColor: '#000000',
+    strokeWidth: 6.2,
+    inkOpacity: 1.0,
     ruledLines: true,
   },
   personality: {
@@ -268,9 +269,64 @@ export const DEFAULT_SETTINGS: DiarySettings = {
     effectsVolume: 0.6,
     musicVolume: 0.32,
   },
+  hogwartsHouse: 'Unsorted',
+  wandWood: 'Yew',
+  wandCore: 'Phoenix Feather',
+  wandLength: '12 inches',
+  wandPerk: 'Resilient Flame: Tom Riddle tests your resolve with deeper philosophical riddles.',
+};
+
+export interface HouseMeta {
+  id: HogwartsHouse;
+  name: string;
+  mascot: string;
+  colors: string[];
+  motto: string;
+  description: string;
+  crestSymbol: string;
+}
+
+export const HOGWARTS_HOUSES: Record<Exclude<HogwartsHouse, 'Unsorted'>, HouseMeta> = {
+  Slytherin: {
+    id: 'Slytherin',
+    name: 'Slytherin',
+    mascot: 'Serpent',
+    colors: ['#1a472a', '#c0c0c0'],
+    motto: 'Cunning, Resourcefulness, Ambition',
+    description: 'A house of ambitious minds who stop at nothing to achieve greatness.',
+    crestSymbol: '🐍',
+  },
+  Gryffindor: {
+    id: 'Gryffindor',
+    name: 'Gryffindor',
+    mascot: 'Lion',
+    colors: ['#740001', '#dda15e'],
+    motto: 'Daring, Nerve, Chivalry',
+    description: 'Home to the daring of heart, where bravery outweighs caution.',
+    crestSymbol: '🦁',
+  },
+  Ravenclaw: {
+    id: 'Ravenclaw',
+    name: 'Ravenclaw',
+    mascot: 'Eagle',
+    colors: ['#0e1a40', '#946b2d'],
+    motto: 'Wit, Learning, Wisdom',
+    description: 'A sanctuary for sharp minds, intellect, and profound curiosity.',
+    crestSymbol: '🦅',
+  },
+  Hufflepuff: {
+    id: 'Hufflepuff',
+    name: 'Hufflepuff',
+    mascot: 'Badger',
+    colors: ['#ecb939', '#372e29'],
+    motto: 'Dedication, Patience, Loyalty',
+    description: 'Valuing hard work, dedication, patience, and unwavering fairness.',
+    crestSymbol: '🦡',
+  },
 };
 
 export const INK_SWATCHES = [
+  { name: 'Pure Black Ink', hex: '#000000' },
   { name: 'Iron Gall Black', hex: '#120e0b' },
   { name: 'Deepest Obsidian', hex: '#0b0c0e' },
   { name: 'Dark Walnut', hex: '#2e1b10' },

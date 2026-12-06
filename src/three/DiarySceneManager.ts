@@ -197,7 +197,7 @@ export class DiarySceneManager {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = !this.isSoftwareGl;
     this.controls.dampingFactor = 0.06;
-    this.controls.minDistance = 1.05;
+    this.controls.minDistance = 0.85;
     this.controls.maxDistance = 6.2;
     this.controls.maxPolarAngle = Math.PI * 0.48;
     this.controls.target.set(0, 0.12, 0.05);
@@ -276,6 +276,13 @@ export class DiarySceneManager {
 
     this.bindEvents();
     this.applyCameraPreset(this.settings.environment.cameraPerspective, false);
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!this.disposed) {
+          this.pageDirty = true;
+        }
+      });
+    }
     this.tick();
   }
 
@@ -661,11 +668,11 @@ export class DiarySceneManager {
       _camTargetPos.set(0.35 * distScale, 2.25 * distScale, 2.75 * distScale);
       _camTargetLook.set(0, 0.14, 0.05);
     } else if (perspective === 'writing') {
-      _camTargetPos.set(0, 2.9 * distScale, 1.18 * distScale);
-      _camTargetLook.set(0, 0.1, 0.06);
+      _camTargetPos.set(0, 2.42 * distScale, 0.92 * distScale);
+      _camTargetLook.set(0, 0.1, 0.05);
     } else if (perspective === 'closeup') {
-      _camTargetPos.set(-0.35, 1.92 * distScale, 0.96 * distScale);
-      _camTargetLook.set(-0.35, 0.12, 0.06);
+      _camTargetPos.set(-0.32, 1.62 * distScale, 0.76 * distScale);
+      _camTargetLook.set(-0.32, 0.12, 0.05);
     } else if (perspective === 'full') {
       _camTargetPos.set(0.25 * distScale, 2.65 * distScale, 3.15 * distScale);
       _camTargetLook.set(0, 0.1, 0.04);

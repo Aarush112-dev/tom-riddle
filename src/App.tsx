@@ -5,6 +5,8 @@ import { BottomDock } from './components/BottomDock';
 import { CustomisationDrawer } from './components/CustomisationDrawer';
 import { DiaryViewport3D } from './components/DiaryViewport3D';
 import { Fallback2DDiary } from './components/Fallback2DDiary';
+import { HouseSortingModal } from './components/HouseSortingModal';
+import { KeeperBondBanner } from './components/KeeperBondBanner';
 import { MemoryDrawer } from './components/MemoryDrawer';
 import { TopBar } from './components/TopBar';
 import { WelcomeOverlay } from './components/WelcomeOverlay';
@@ -73,25 +75,27 @@ function DiaryWorkspace() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && settings.hogwartsHouse !== 'Unsorted') {
         setActiveDrawer(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [setActiveDrawer]);
+  }, [setActiveDrawer, settings.hogwartsHouse]);
 
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#0a0908]">
       {settings.environment.fallback2D ? <Fallback2DDiary /> : <DiaryViewport3D />}
 
       <TopBar />
+      <KeeperBondBanner />
       <BottomDock />
       <WelcomeOverlay />
       <ArchiveDrawer />
       <MemoryDrawer />
       <CustomisationDrawer />
       <AccountDrawer />
+      <HouseSortingModal />
     </main>
   );
 }

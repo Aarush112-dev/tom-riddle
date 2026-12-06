@@ -14,6 +14,13 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
+function resolveStrokeInkColor(color?: string | null): string {
+  if (!color || color === '#120e0b' || color === '#101814') {
+    return '#000000';
+  }
+  return color;
+}
+
 export function drawSmoothVariableStroke(
   ctx: CanvasRenderingContext2D,
   points: HandwritingPoint[],
@@ -28,24 +35,28 @@ export function drawSmoothVariableStroke(
 ) {
   if (points.length === 0) return;
 
+  const resolvedColor = resolveStrokeInkColor(color);
   ctx.save();
-  ctx.fillStyle = color;
-  ctx.strokeStyle = color;
+  ctx.fillStyle = resolvedColor;
+  ctx.strokeStyle = resolvedColor;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.globalAlpha = clamp(opacity, 0, 1);
 
-  if (inkSpread > 0.04 || bleedBlur > 0) {
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 0.8 + inkSpread * 1.4 + bleedBlur;
+  if (bleedBlur > 0) {
+    ctx.shadowColor = resolvedColor;
+    ctx.shadowBlur = 0.4 + inkSpread * 0.5 + bleedBlur;
+  } else if (inkSpread > 0.15) {
+    ctx.shadowColor = resolvedColor;
+    ctx.shadowBlur = inkSpread * 0.35;
   }
 
   const scaleFactor = widthPx / 1024;
-  const effectiveBase = Math.max(1.2, baseStrokeWidth * scaleFactor * bleedScale);
+  const effectiveBase = Math.max(2.2, baseStrokeWidth * scaleFactor * bleedScale);
 
   if (points.length === 1) {
     const p0 = points[0];
-    const r = Math.max(0.8, effectiveBase * (0.5 + p0.p * 0.65) * 0.52);
+    const r = Math.max(1.4, effectiveBase * (0.58 + p0.p * 0.65) * 0.56);
     ctx.beginPath();
     ctx.arc(p0.x * widthPx, p0.y * heightPx, r, 0, Math.PI * 2);
     ctx.fill();
@@ -74,7 +85,7 @@ export function drawSmoothVariableStroke(
     const pressureB = (p0.p + p1.p) * 0.5;
     const dt = Math.max(1, (p1.t - p0.t) || 16);
     const speed = Math.hypot(p1.x - p0.x, p1.y - p0.y) / dt;
-    const velocityTaper = clamp(1.06 - speed * 90, 0.72, 1.12);
+    const velocityTaper = clamp(1.06 - speed * 90, 0.76, 1.14);
     const nextPressure = next.p;
 
     for (let s = 0; s < steps; s++) {
@@ -91,9 +102,9 @@ export function drawSmoothVariableStroke(
       const ey = inv1 * inv1 * y0 + 2 * inv1 * t1 * cy + t1 * t1 * y1;
 
       const pInterp = pressureA + (pressureB - pressureA) * tm + (nextPressure - pressureB) * 0.1 * tm;
-      const widthAtStep = effectiveBase * (0.48 + clamp(pInterp, 0.15, 1) * 0.76) * velocityTaper;
+      const widthAtStep = effectiveBase * (0.58 + clamp(pInterp, 0.2, 1) * 0.72) * velocityTaper;
 
-      ctx.lineWidth = Math.max(0.9, widthAtStep);
+      ctx.lineWidth = Math.max(1.6, widthAtStep);
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       ctx.lineTo(ex, ey);
@@ -104,7 +115,7 @@ export function drawSmoothVariableStroke(
   // Final tip stroke to last point
   const last = points[points.length - 1];
   const prevLast = points[points.length - 2];
-  ctx.lineWidth = Math.max(0.9, effectiveBase * (0.48 + last.p * 0.7) * 0.9);
+  ctx.lineWidth = Math.max(1.6, effectiveBase * (0.58 + last.p * 0.7) * 0.94);
   ctx.beginPath();
   ctx.moveTo(((prevLast.x + last.x) * 0.5) * widthPx, ((prevLast.y + last.y) * 0.5) * heightPx);
   ctx.lineTo(last.x * widthPx, last.y * heightPx);
@@ -119,7 +130,7 @@ export function drawStrokesOnCanvas(opts: DrawStrokesOptions) {
     width,
     height,
     strokes,
-    inkSpread = 0.45,
+    inkSpread = 0.35,
     dissolveProgress = 0,
     shimmerPhase = 0,
   } = opts;
@@ -210,12 +221,17 @@ export function renderStrokesToPreviewCanvas(
     ctx.stroke();
   }
 
+  const boosted = strokes.map((s) => ({
+    ...s,
+    width: Math.max(7.5, s.width * 1.35),
+  }));
+
   drawStrokesOnCanvas({
     ctx,
     width: w,
     height: h,
-    strokes,
-    inkSpread: 0.35,
+    strokes: boosted,
+    inkSpread: 0.25,
   });
 }
 

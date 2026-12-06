@@ -273,6 +273,90 @@ class DiarySoundEngine {
     });
   }
 
+  public playCeremonyChime() {
+    if (this.settings.masterMuted || this.settings.effectsVolume <= 0.01) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+
+    const now = ctx.currentTime;
+    // Warm rising Lydian/harmonic arpeggio for House & Wand awakening
+    [293.66, 440.0, 554.37, 659.25, 880.0].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+
+      const gain = ctx.createGain();
+      const vol = this.settings.effectsVolume * (0.09 - idx * 0.01);
+      gain.gain.setValueAtTime(0.0001, now + idx * 0.09);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.02, vol), now + idx * 0.09 + 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.09 + 1.9);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain!);
+      osc.start(now + idx * 0.09);
+      osc.stop(now + idx * 0.09 + 2.0);
+    });
+  }
+
+  public playBanquetApplause() {
+    if (this.settings.masterMuted || this.settings.effectsVolume <= 0.01) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+
+    const now = ctx.currentTime;
+    // Layered filtered applause bursts simulating a cheering Great Hall table
+    for (let i = 0; i < 16; i++) {
+      const offset = (i * 0.11) + (Math.random() * 0.05);
+      const src = ctx.createBufferSource();
+      src.buffer = this.createNoiseBuffer(ctx, 0.14);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 950 + Math.random() * 1100;
+      filter.Q.value = 1.2;
+
+      const gain = ctx.createGain();
+      const vol = this.settings.effectsVolume * (0.14 + Math.random() * 0.08);
+      gain.gain.setValueAtTime(0.001, now + offset);
+      gain.gain.linearRampToValueAtTime(vol, now + offset + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.12);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      src.start(now + offset);
+      src.stop(now + offset + 0.13);
+    }
+  }
+
+  public playDormEntrance() {
+    if (this.settings.masterMuted || this.settings.effectsVolume <= 0.01) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.createNoiseBuffer(ctx, 1.1);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(140, now);
+    filter.frequency.exponentialRampToValueAtTime(380, now + 0.45);
+    filter.frequency.exponentialRampToValueAtTime(160, now + 1.0);
+
+    const gain = ctx.createGain();
+    const vol = this.settings.effectsVolume * 0.3;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.25);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    src.start(now);
+    src.stop(now + 1.08);
+  }
+
   public dispose() {
     this.stopLoops();
     if (this.ctx) {

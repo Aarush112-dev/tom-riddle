@@ -196,8 +196,20 @@ export function Fallback2DDiary() {
       }
     };
 
+    let cancelled = false;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) {
+          raf = requestAnimationFrame(renderFrame);
+        }
+      });
+    }
+
     raf = requestAnimationFrame(renderFrame);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+    };
   }, [
     isDiaryOpen,
     currentSpreadIndex,

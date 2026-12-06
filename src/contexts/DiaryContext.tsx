@@ -453,7 +453,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         pageNumber: activePageNum,
         spreadIndex: currentSpreadIndex,
         inkColor: settings.writingPen.inkColor,
-        fontFamily: settings.typography.userFont || 'La Belle Aurore',
+        fontFamily: settings.typography.userFont || 'Caveat',
         wordCount: countWords(text),
         displayTimestamp: Date.now(),
       });
@@ -726,8 +726,8 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         !anyTransientErr &&
         autoOfferEnabledRef.current
       ) {
-        const deadline = performance.now() + 2300;
-        setAutoOfferSecondsLeft(3);
+        const deadline = performance.now() + 1100;
+        setAutoOfferSecondsLeft(2);
         autoOfferIntervalRef.current = window.setInterval(() => {
           if (
             recognitionEpochRef.current !== evalEpoch ||
@@ -768,6 +768,15 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
 
     let isComplete = /[.?!]$/.test(phrase);
     if (!isComplete) {
+      const incompleteTail =
+        /\b(a|an|the|my|your|his|her|their|our|this|that|to|of|in|on|at|for|with|from|and|or|but|if|when|is|are|was|were|am|be|have|has|had|do|does|did|will|would|can|could)$/i;
+      const obvComplete =
+        /^(hello|hi|hey|greetings|good\s+(morning|evening|night)|who\s+are\s+you|what\s+is\s+your\s+name|how\s+are\s+you|tell\s+me\s+a\s+\w+|my\s+name\s+is\s+[a-zA-Z]{2,}|i\s+am\s+[a-zA-Z]{2,})/i;
+      if (obvComplete.test(phrase) && !incompleteTail.test(phrase)) {
+        isComplete = true;
+      }
+    }
+    if (!isComplete) {
       try {
         const res = await fetch('/api/diary/check-phrase', {
           method: 'POST',
@@ -802,7 +811,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     setIsPhraseIncomplete(false);
     if (!autoOfferEnabledRef.current) return;
 
-    const delayMs = 850;
+    const delayMs = 300;
     const deadline = performance.now() + delayMs;
     setAutoOfferSecondsLeft(1);
 
@@ -917,7 +926,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
                 activeId !== null && c.strokes.some((s) => s.id === activeId);
               if (!containsActiveStroke) {
                 pendingIndices.push(i);
-                if (pendingIndices.length >= 3) break;
+                if (pendingIndices.length >= 6) break;
               } else {
                 break;
               }
@@ -973,7 +982,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
             const remainingClusters = clusterStrokesIntoLetters(strokesRef.current);
             const trailingRaw = assemblePhraseFromClusters(remainingClusters);
             const trailingLen = trailingRaw.replace(/\s+/g, '').length;
-            const pauseMs = trailingLen >= 2 || remainingClusters.length >= 2 ? 700 : 1050;
+            const pauseMs = trailingLen >= 2 || remainingClusters.length >= 2 ? 380 : 550;
 
             wordRewriteTimerRef.current = window.setTimeout(() => {
               wordRewriteTimerRef.current = null;
@@ -1011,7 +1020,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   ]);
 
   const scheduleLetterRecognition = useCallback(
-    (delayMs = 200) => {
+    (delayMs = 120) => {
       clearLetterDebounce();
       clearWordRewriteTimer();
       clearAutoOfferTimer();
@@ -1154,6 +1163,12 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     return () => unsub();
   }, []);
 
+  useEffect(() => {
+    if (sessionMode !== 'welcome' && settings.hogwartsHouse === 'Unsorted') {
+      setActiveDrawer('house');
+    }
+  }, [sessionMode, settings.hogwartsHouse]);
+
   const setIsDiaryOpen = useCallback((open: boolean) => {
     setIsDiaryOpenState(open);
     soundEngine.playDiaryOpen();
@@ -1175,9 +1190,15 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
           settingsSaveTimer.current = window.setTimeout(() => {
             settingsSaveTimer.current = null;
             void saveUserSettings(uid, next).catch((err) => {
-              setErrorMessage(
-                err instanceof Error ? err.message : 'Unable to save diary settings.',
-              );
+              const raw = err instanceof Error ? err.message : 'Unable to save diary settings.';
+              let friendly = raw;
+              try {
+                const parsed = JSON.parse(raw) as { error?: string };
+                if (parsed?.error) friendly = `Settings sync error: ${parsed.error}`;
+              } catch {
+                // Use raw message
+              }
+              setErrorMessage(friendly);
             });
           }, 450);
         }
@@ -1766,11 +1787,11 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         if (revealCursor < maxReveal) {
           const chIdx = Math.min(Math.max(0, targetLen - 1), Math.floor(revealCursor));
           const ch = fullText[chIdx] || '';
-          let rate = 28 * speedFactor;
+          let rate = 38 * speedFactor;
           if (ch === '.' || ch === '?' || ch === '!' || ch === '—') {
-            rate = 11 * speedFactor;
-          } else if (ch === ',' || ch === ';' || ch === '\n') {
             rate = 16 * speedFactor;
+          } else if (ch === ',' || ch === ';' || ch === '\n') {
+            rate = 22 * speedFactor;
           }
 
           revealCursor = Math.min(maxReveal, revealCursor + rate * dt);
@@ -1884,6 +1905,10 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
               topics: s.topics,
             })),
             personality: settings.personality,
+            hogwartsHouse: settings.hogwartsHouse,
+            wandWood: settings.wandWood,
+            wandCore: settings.wandCore,
+            wandPerk: settings.wandPerk,
           }),
         });
 
@@ -1966,12 +1991,10 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
             });
           }
 
-          const tomEmbedding = illegibleHandwriting ? [] : await fetchEmbedding(finalText);
           const completedTomEntry: DiaryEntry = {
             ...tomEntryBase,
             content: finalText,
             wordCount: countWords(finalText),
-            ...(tomEmbedding.length > 0 ? { embedding: tomEmbedding } : {}),
           };
 
           setVisibleTomEntry(completedTomEntry);
@@ -1982,7 +2005,24 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
               if (sessionMode === 'guest') guestStorage.saveEntries(nextList);
               return nextList;
             });
-            await persistEntry(completedTomEntry);
+            void fetchEmbedding(finalText)
+              .then((tomEmbedding) => {
+                const enriched: DiaryEntry =
+                  tomEmbedding.length > 0
+                    ? { ...completedTomEntry, embedding: tomEmbedding }
+                    : completedTomEntry;
+                if (tomEmbedding.length > 0) {
+                  setEntries((prev) => {
+                    const next = prev.map((e) => (e.id === tomEntryId ? enriched : e));
+                    if (sessionMode === 'guest') guestStorage.saveEntries(next);
+                    return next;
+                  });
+                }
+                void persistEntry(enriched);
+              })
+              .catch(() => {
+                void persistEntry(completedTomEntry);
+              });
           }
 
           if (
@@ -2180,7 +2220,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         pageNumber: userSide === 'right' ? activePageNumber + 1 : activePageNumber,
         spreadIndex: currentSpreadIndex,
         inkColor: settings.writingPen.inkColor,
-        fontFamily: settings.typography.userFont || 'La Belle Aurore',
+        fontFamily: settings.typography.userFont || 'Caveat',
         wordCount: countWords(content),
         displayTimestamp: Date.now(),
         ...(compressedStrokes ? { strokes: compressedStrokes } : {}),
@@ -2193,28 +2233,15 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         setUserWordFadeSpans(draftSpans);
         setUserCursiveFadeIn(1);
         setVisibleUserEntry(userEntry);
-        const nowMs = performance.now();
-        const maxTailEnd = draftSpans.reduce(
-          (mx, sp) => Math.max(mx, sp.fadeStartAt + sp.durationMs),
-          nowMs,
-        );
-        const waitMs = Math.max(0, Math.min(600, maxTailEnd - nowMs));
-        if (waitMs > 30 && !settings.environment.reducedMotion) {
-          await new Promise((r) => setTimeout(r, waitMs));
-        }
       } else {
         setUserWordFadeSpans([]);
         setUserCursiveFadeIn(0);
         setVisibleUserEntry(userEntry);
         soundEngine.playInkShimmer();
-        await animateUserCursiveFadeIn();
+        void animateUserCursiveFadeIn();
       }
 
-      // Brief atmospheric pause before Tom responds on the other side
       setGenerationPhase('pondering');
-      if (!settings.environment.reducedMotion) {
-        await new Promise((r) => setTimeout(r, 260));
-      }
 
       const updatedWithUser = [...entries, userEntry];
       setEntries(updatedWithUser);
@@ -2222,26 +2249,32 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         guestStorage.saveEntries(updatedWithUser);
       }
 
-      const queryEmbedding = await fetchEmbedding(content);
-      const entryToPersist: DiaryEntry =
-        queryEmbedding.length > 0 ? { ...userEntry, embedding: queryEmbedding } : userEntry;
-      if (queryEmbedding.length > 0) {
-        setEntries((prev) => {
-          const next = prev.map((e) => (e.id === userEntryId ? entryToPersist : e));
-          if (sessionMode === 'guest') guestStorage.saveEntries(next);
-          return next;
-        });
-      }
-      void persistEntry(entryToPersist);
-
+      // Compute context immediately with keyword/recency scoring and persist embedding asynchronously
       const ctx = retrieveRelevantContext({
         queryText: content,
-        queryEmbedding,
+        queryEmbedding: [],
         allEntries: entries,
         allMemories: memories,
         allSummaries: summaries,
         longTermMemoryEnabled: settings.personality.longTermMemoryEnabled,
       });
+
+      void fetchEmbedding(content)
+        .then((queryEmbedding) => {
+          const entryToPersist: DiaryEntry =
+            queryEmbedding.length > 0 ? { ...userEntry, embedding: queryEmbedding } : userEntry;
+          if (queryEmbedding.length > 0) {
+            setEntries((prev) => {
+              const next = prev.map((e) => (e.id === userEntryId ? entryToPersist : e));
+              if (sessionMode === 'guest') guestStorage.saveEntries(next);
+              return next;
+            });
+          }
+          void persistEntry(entryToPersist);
+        })
+        .catch(() => {
+          void persistEntry(userEntry);
+        });
 
       await streamReplyFromDiary({
         userMessage: content,

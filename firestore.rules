@@ -62,7 +62,10 @@ service cloud.firestore {
 
     function isValidUserSettings(data, userId) {
       return data.keys().hasAll(['ownerId', 'diaryAppearance', 'environment', 'typography', 'personality', 'sound', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'diaryAppearance', 'environment', 'typography', 'writingPen', 'personality', 'sound', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'diaryAppearance', 'environment', 'typography', 'writingPen',
+          'personality', 'sound', 'hogwartsHouse', 'wandWood', 'wandCore', 'wandLength', 'wandPerk', 'updatedAt'
+        ])
         && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
         && data.diaryAppearance is map && data.diaryAppearance.keys().size() <= 24
         && data.environment is map && data.environment.keys().size() <= 24
@@ -70,6 +73,11 @@ service cloud.firestore {
         && (!('writingPen' in data) || (data.writingPen is map && data.writingPen.keys().size() <= 12))
         && data.personality is map && data.personality.keys().size() <= 24
         && data.sound is map && data.sound.keys().size() <= 16
+        && (!('hogwartsHouse' in data) || (data.hogwartsHouse is string && data.hogwartsHouse.size() >= 1 && data.hogwartsHouse.size() <= 32 && data.hogwartsHouse in ['Gryffindor', 'Slytherin', 'Ravenclaw', 'Hufflepuff', 'Unsorted']))
+        && (!('wandWood' in data) || (data.wandWood is string && data.wandWood.size() >= 1 && data.wandWood.size() <= 40))
+        && (!('wandCore' in data) || (data.wandCore is string && data.wandCore.size() >= 1 && data.wandCore.size() <= 40))
+        && (!('wandLength' in data) || (data.wandLength is string && data.wandLength.size() >= 1 && data.wandLength.size() <= 32))
+        && (!('wandPerk' in data) || (data.wandPerk is string && data.wandPerk.size() <= 500))
         && isValidTimestamp(data.updatedAt);
     }
 
@@ -167,7 +175,8 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'diaryAppearance', 'environment', 'typography', 'writingPen', 'personality', 'sound', 'updatedAt'
+            'diaryAppearance', 'environment', 'typography', 'writingPen', 'personality', 'sound',
+            'hogwartsHouse', 'wandWood', 'wandCore', 'wandLength', 'wandPerk', 'updatedAt'
           ]);
         allow delete: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
       }

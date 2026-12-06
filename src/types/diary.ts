@@ -19,7 +19,12 @@ export type EnvironmentPresetId =
 
 export type CameraPerspective = 'writing' | 'closeup' | 'full' | 'inspect';
 
-export type HandwritingFont =
+export type HogwartsHouse = 'Gryffindor' | 'Slytherin' | 'Ravenclaw' | 'Hufflepuff' | 'Unsorted';
+export type WandWood = 'Ebony' | 'Yew' | 'Vine' | 'Mahogany' | 'Hawthorn' | 'English Oak' | 'Black Walnut';
+export type WandCore = 'Dragon Heartstring' | 'Phoenix Feather' | 'Unicorn Hair' | 'Thestral Tail Hair' | 'Basilisk Horn';
+export type WandLength = '11 inches' | '11½ inches' | '12 inches' | '12½ inches' | '12¾ inches' | '13 inches' | '13¼ inches' | '13½ inches';
+
+export type HogwartsFont =
   | 'Marck Script'
   | 'La Belle Aurore'
   | 'Alex Brush'
@@ -28,6 +33,8 @@ export type HandwritingFont =
   | 'IM Fell English'
   | 'Libre Baskerville'
   | 'Cormorant Garamond';
+
+export type HandwritingFont = HogwartsFont;
 
 export type QuillStyle = 'crow-black' | 'swan-ivory' | 'owl-bronze';
 export type CursorMode = 'quill' | 'caret';
@@ -172,6 +179,11 @@ export interface DiarySettings {
   writingPen: WritingPenSettings;
   personality: PersonalitySettings;
   sound: SoundSettings;
+  hogwartsHouse: HogwartsHouse;
+  wandWood: WandWood;
+  wandCore: WandCore;
+  wandLength: WandLength;
+  wandPerk: string;
 }
 
 export interface DiaryEntry {
@@ -240,4 +252,5 @@ export type ActiveDrawer =
   | 'customize'
   | 'archive'
   | 'memory'
-  | 'account';
+  | 'account'
+  | 'house';

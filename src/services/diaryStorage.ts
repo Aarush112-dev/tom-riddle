@@ -94,24 +94,63 @@ export function decompressStrokesFromStorage(
       id: `stored_${idx}`,
       pageNumber,
       side: s.side === 'left' ? 'left' : 'right',
-      color: s.color || '#120e0b',
-      width: s.width || 3.2,
-      opacity: s.opacity || 0.95,
+      color:
+        !s.color || s.color === '#120e0b' || s.color === '#101814'
+          ? '#000000'
+          : s.color,
+      width: s.width && s.width >= 5 ? s.width : 6.2,
+      opacity: s.opacity || 1.0,
       points,
       createdAt: idx,
     };
   });
 }
 
+function normalizeInkHex(hex: string | undefined, fallback: string): string {
+  if (!hex || hex === '#120e0b' || hex === '#101814') return fallback;
+  return hex;
+}
+
 export function mergeSettingsWithDefaults(partial?: Partial<DiarySettings> | null): DiarySettings {
   if (!partial) return structuredClone(DEFAULT_SETTINGS);
+  const mergedTypography = { ...DEFAULT_SETTINGS.typography, ...(partial.typography ?? {}) };
+  mergedTypography.userInkColor = normalizeInkHex(
+    partial.typography?.userInkColor,
+    DEFAULT_SETTINGS.typography.userInkColor,
+  );
+  mergedTypography.tomInkColor = normalizeInkHex(
+    partial.typography?.tomInkColor,
+    DEFAULT_SETTINGS.typography.tomInkColor,
+  );
+  if (partial.typography?.userFontSize === 22 || partial.typography?.userFontSize === 24) {
+    mergedTypography.userFontSize = 28;
+  }
+  if (partial.typography?.tomFontSize === 22 || partial.typography?.tomFontSize === 24) {
+    mergedTypography.tomFontSize = 28;
+  }
+
+  const mergedPen = { ...DEFAULT_SETTINGS.writingPen, ...(partial.writingPen ?? {}) };
+  mergedPen.inkColor = normalizeInkHex(
+    partial.writingPen?.inkColor,
+    DEFAULT_SETTINGS.writingPen.inkColor,
+  );
+  if (partial.writingPen?.inkOpacity === 0.98) mergedPen.inkOpacity = 1.0;
+  if (partial.writingPen?.strokeWidth === 4.0 || partial.writingPen?.strokeWidth === 4.4) {
+    mergedPen.strokeWidth = 6.2;
+  }
+
   return {
     diaryAppearance: { ...DEFAULT_SETTINGS.diaryAppearance, ...(partial.diaryAppearance ?? {}) },
     environment: { ...DEFAULT_SETTINGS.environment, ...(partial.environment ?? {}) },
-    typography: { ...DEFAULT_SETTINGS.typography, ...(partial.typography ?? {}) },
-    writingPen: { ...DEFAULT_SETTINGS.writingPen, ...(partial.writingPen ?? {}) },
+    typography: mergedTypography,
+    writingPen: mergedPen,
     personality: { ...DEFAULT_SETTINGS.personality, ...(partial.personality ?? {}) },
     sound: { ...DEFAULT_SETTINGS.sound, ...(partial.sound ?? {}) },
+    hogwartsHouse: partial.hogwartsHouse ?? DEFAULT_SETTINGS.hogwartsHouse,
+    wandWood: partial.wandWood ?? DEFAULT_SETTINGS.wandWood,
+    wandCore: partial.wandCore ?? DEFAULT_SETTINGS.wandCore,
+    wandLength: partial.wandLength ?? DEFAULT_SETTINGS.wandLength,
+    wandPerk: partial.wandPerk ?? DEFAULT_SETTINGS.wandPerk,
   };
 }
 
@@ -247,6 +286,11 @@ export async function saveUserSettings(userId: string, settings: DiarySettings):
       writingPen: settings.writingPen,
       personality: settings.personality,
       sound: settings.sound,
+      hogwartsHouse: String(settings.hogwartsHouse || 'Unsorted').slice(0, 32),
+      wandWood: String(settings.wandWood || 'Yew').slice(0, 40),
+      wandCore: String(settings.wandCore || 'Phoenix Feather').slice(0, 40),
+      wandLength: String(settings.wandLength || '12 inches').slice(0, 32),
+      wandPerk: String(settings.wandPerk || '').slice(0, 500),
       updatedAt: serverTimestamp(),
     };
     if (!existing.exists()) {

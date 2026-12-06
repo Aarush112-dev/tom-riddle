@@ -21,4 +21,4 @@
 9. Verified User A attempting `create` with client-forged `createdAt` timestamp `!= request.time` (Temporal Integrity Violation).
 10. Verified User A attempting `create` on `/users/userA/memories/m1` with `embedding` array of 500 elements (`> 256` limit).
 11. Verified User A attempting `create` on `/users/userA/entries/e1` with `author: "system"` (invalid enum).
-12. Verified User A attempting `update` on `/users/userA/settings/preferences` with `affectedKeys` containing an unlisted key `role`.
+12. Verified User A attempting `update` on `/users/userA/settings/preferences` with `affectedKeys` containing an unlisted key `role`, or `hogwartsHouse` set to an invalid value outside the 5 allowed house strings, or `wandPerk` exceeding 500 characters.

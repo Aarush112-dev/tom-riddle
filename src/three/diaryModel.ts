@@ -27,10 +27,10 @@ export interface DiaryModelHandles {
   hitClosedBox: THREE.Mesh;
   hitLeftPage: THREE.Mesh;
   hitRightPage: THREE.Mesh;
-  leftPageMaterial: THREE.MeshStandardMaterial;
-  rightPageMaterial: THREE.MeshStandardMaterial;
-  turningFrontMaterial: THREE.MeshStandardMaterial;
-  turningBackMaterial: THREE.MeshStandardMaterial;
+  leftPageMaterial: THREE.MeshPhysicalMaterial;
+  rightPageMaterial: THREE.MeshPhysicalMaterial;
+  turningFrontMaterial: THREE.MeshPhysicalMaterial;
+  turningBackMaterial: THREE.MeshPhysicalMaterial;
   applyAppearance: (appearance: DiaryAppearanceSettings, anisotropy: number) => void;
   updateQuillAppearance: (style: QuillStyle) => void;
   setOpenProgress: (t: number, thicknessScale: number) => void;
@@ -349,18 +349,20 @@ export function createDiaryModel(
   const rightPageGeo = createCurvedPageGeometry(pageW, pageH, 'right');
   disposables.push(leftPageGeo, rightPageGeo);
 
-  const leftPageMaterial = new THREE.MeshStandardMaterial({
-    roughness: 0.96,
+  const leftPageMaterial = new THREE.MeshPhysicalMaterial({
+    roughness: 1.0,
     metalness: 0.0,
-    envMapIntensity: 0.14,
+    specularIntensity: 0.05,
+    envMapIntensity: 0.04,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
-  const rightPageMaterial = new THREE.MeshStandardMaterial({
-    roughness: 0.96,
+  const rightPageMaterial = new THREE.MeshPhysicalMaterial({
+    roughness: 1.0,
     metalness: 0.0,
-    envMapIntensity: 0.14,
+    specularIntensity: 0.05,
+    envMapIntensity: 0.04,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -385,16 +387,18 @@ export function createDiaryModel(
   const backTurnData = createTurnablePageGeometry(pageW, pageH, true);
   disposables.push(frontTurnData.geometry, backTurnData.geometry);
 
-  const turningFrontMaterial = new THREE.MeshStandardMaterial({
-    roughness: 0.95,
+  const turningFrontMaterial = new THREE.MeshPhysicalMaterial({
+    roughness: 1.0,
     metalness: 0.0,
-    envMapIntensity: 0.14,
+    specularIntensity: 0.05,
+    envMapIntensity: 0.04,
     side: THREE.FrontSide,
   });
-  const turningBackMaterial = new THREE.MeshStandardMaterial({
-    roughness: 0.95,
+  const turningBackMaterial = new THREE.MeshPhysicalMaterial({
+    roughness: 1.0,
     metalness: 0.0,
-    envMapIntensity: 0.14,
+    specularIntensity: 0.05,
+    envMapIntensity: 0.04,
     side: THREE.BackSide,
   });
   disposables.push(turningFrontMaterial, turningBackMaterial);

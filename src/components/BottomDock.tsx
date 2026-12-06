@@ -141,6 +141,13 @@ export function BottomDock() {
           <div className="flex items-center gap-1 border-l border-[#c4a872]/15 pl-2">
             <button
               type="button"
+              onClick={() => setActiveDrawer('house')}
+              className="md:hidden px-2 py-1.5 text-[11px] text-[#cbb994] hover:bg-[#1e1913] whitespace-nowrap"
+            >
+              House
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveDrawer('archive')}
               className="md:hidden px-2 py-1.5 text-[11px] text-[#cbb994] hover:bg-[#1e1913] whitespace-nowrap"
             >

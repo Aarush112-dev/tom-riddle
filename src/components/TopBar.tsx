@@ -1,4 +1,6 @@
+import { HOGWARTS_HOUSES } from '../constants/presets';
 import { useDiary } from '../contexts/DiaryContext';
+import { HogwartsHouse } from '../types/diary';
 
 export function TopBar() {
   const {
@@ -13,9 +15,14 @@ export function TopBar() {
 
   if (sessionMode === 'welcome') return null;
 
-  const toggleDrawer = (target: 'archive' | 'memory' | 'customize' | 'account') => {
+  const toggleDrawer = (target: 'archive' | 'memory' | 'customize' | 'account' | 'house') => {
     setActiveDrawer(activeDrawer === target ? null : target);
   };
+
+  const houseMeta =
+    settings.hogwartsHouse !== 'Unsorted'
+      ? HOGWARTS_HOUSES[settings.hogwartsHouse as Exclude<HogwartsHouse, 'Unsorted'>]
+      : null;
 
   return (
     <header className="pointer-events-auto fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-8 border-b border-[#c4a872]/15 bg-[#0c0a08]/88 px-6 py-3">
@@ -26,6 +33,23 @@ export function TopBar() {
 
       {/* Zone 2: Concise single-line navigation links */}
       <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-[#b5a58a]">
+        <button
+          type="button"
+          onClick={() => toggleDrawer('house')}
+          title={settings.wandPerk}
+          className={`flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors hover:text-[#f5ebd6] ${
+            activeDrawer === 'house' ? 'text-[#f5ebd6] underline underline-offset-4' : ''
+          }`}
+        >
+          {houseMeta ? (
+            <>
+              <span>{houseMeta.crestSymbol}</span>
+              <span>{settings.hogwartsHouse} · {settings.wandWood} Wand</span>
+            </>
+          ) : (
+            <span>Hogwarts House</span>
+          )}
+        </button>
         <button
           type="button"
           onClick={() => toggleDrawer('archive')}

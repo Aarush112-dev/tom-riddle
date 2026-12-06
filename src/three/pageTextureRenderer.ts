@@ -103,12 +103,20 @@ function measureAndWrap(
   return lines;
 }
 
+function resolveInkColor(color?: string | null): string {
+  if (!color || color === '#120e0b' || color === '#101814') {
+    return '#000000';
+  }
+  return color;
+}
+
 function drawInkLine(
   ctx: CanvasRenderingContext2D,
   text: string,
   x: number,
   y: number,
   color: string,
+  fontSizePx: number,
   inkSpread: number,
   opacityMultiplier = 1,
   wetRatio = 0,
@@ -119,25 +127,36 @@ function drawInkLine(
 
   ctx.save();
   const fadeOut = 1 - smoothstep(dissolveProgress);
-  const alpha = clamp(opacityMultiplier, 0, 1) * fadeOut * 0.96;
+  const alpha = clamp(opacityMultiplier, 0, 1) * fadeOut;
   if (alpha <= 0.008) {
     ctx.restore();
     return;
   }
 
-  ctx.globalAlpha = alpha * (1 - wetRatio * 0.12);
-  if (inkSpread > 0.04 || dissolveProgress > 0.01) {
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 0.7 + inkSpread * 1.3 + wetRatio * 4 + dissolveProgress * 8;
+  const inkHex = resolveInkColor(color);
+  ctx.globalAlpha = alpha * (1 - wetRatio * 0.08);
+  if (wetRatio > 0.04 || dissolveProgress > 0.01) {
+    ctx.shadowColor = inkHex;
+    ctx.shadowBlur = 0.4 + inkSpread * 0.6 + wetRatio * 3.5 + dissolveProgress * 7.5;
+  } else if (inkSpread > 0.15) {
+    ctx.shadowColor = inkHex;
+    ctx.shadowBlur = inkSpread * 0.35;
   }
 
-  ctx.fillStyle = color;
+  // Stronger stroke reinforcement keeps handwriting bold, dark, and easy to read on parchment
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(1.15, fontSizePx * 0.026);
+  ctx.strokeStyle = inkHex;
+  ctx.strokeText(text, x, y);
+
+  ctx.fillStyle = inkHex;
   ctx.fillText(text, x, y);
 
   if (wetRatio > 0.05 && dissolveProgress < 0.15) {
-    ctx.shadowBlur = 6 * wetRatio;
-    ctx.shadowColor = magicalEffects ? 'rgba(18, 56, 42, 0.55)' : color;
-    ctx.globalAlpha = alpha * 0.34 * wetRatio;
+    ctx.shadowBlur = 5 * wetRatio;
+    ctx.shadowColor = magicalEffects ? 'rgba(18, 56, 42, 0.48)' : inkHex;
+    ctx.globalAlpha = alpha * 0.3 * wetRatio;
     ctx.fillText(text, x, y);
   }
   ctx.restore();
@@ -188,16 +207,28 @@ function renderCursiveEntryBlock(params: {
     inkPulsePhase,
   } = params;
 
-  const basePx = Math.round(baseFontPx * 1.85);
-  const fontSize =
-    fontName === 'Alex Brush' || fontName === 'La Belle Aurore'
-      ? Math.round(basePx * 1.12)
-      : basePx;
-  const lineHeight = Math.round(fontSize * (lineSpacing || 1.56));
+  const resScale = width / 1024;
+  const basePx = Math.round(baseFontPx * 2.42 * resScale);
+  const thinScriptScale =
+    fontName === 'Alex Brush' || fontName === 'La Belle Aurore' || fontName === 'Reenie Beanie'
+      ? 1.34
+      : fontName === 'Marck Script'
+        ? 1.18
+        : fontName === 'Caveat'
+          ? 1.15
+          : 1.08;
+  const fontSize = Math.round(basePx * thinScriptScale);
+  const lineHeight = Math.round(fontSize * (lineSpacing || 1.46));
 
   ctx.save();
-  const buildFont = (sz: number) =>
-    `${fontName === 'Cormorant Garamond' ? 'italic ' : ''}${sz}px "${fontName}", "La Belle Aurore", "Marck Script", Georgia, serif`;
+  const buildFont = (sz: number) => {
+    const weight =
+      fontName === 'Cormorant Garamond' || fontName === 'Caveat' || fontName === 'Libre Baskerville'
+        ? '600 '
+        : '';
+    const style = fontName === 'Cormorant Garamond' ? 'italic ' : '';
+    return `${style}${weight}${sz}px "${fontName}", "Caveat", "Marck Script", Georgia, serif`;
+  };
   ctx.font = buildFont(fontSize);
   ctx.textAlign = 'left';
 
@@ -207,7 +238,7 @@ function renderCursiveEntryBlock(params: {
   let activeLineHeight = lineHeight;
   const availableH = maxBottomY - startY;
   if (lines.length * activeLineHeight > availableH && lines.length > 0) {
-    const ratio = Math.max(0.7, availableH / (lines.length * activeLineHeight));
+    const ratio = Math.max(0.54, availableH / (lines.length * activeLineHeight));
     activeFontSize = Math.round(fontSize * ratio);
     activeLineHeight = Math.round(lineHeight * ratio);
     ctx.font = buildFont(activeFontSize);
@@ -257,6 +288,7 @@ function renderCursiveEntryBlock(params: {
           xStart,
           cursorY,
           inkColor,
+          activeFontSize,
           inkSpread,
           lineFadeIn * totalFadeIn,
           0,
@@ -280,6 +312,7 @@ function renderCursiveEntryBlock(params: {
               sliceX,
               cursorY,
               inkColor,
+              activeFontSize,
               inkSpread,
               lineFadeIn * totalFadeIn,
               0,
@@ -302,6 +335,7 @@ function renderCursiveEntryBlock(params: {
                 wordX,
                 cursorY,
                 inkColor,
+                activeFontSize,
                 inkSpread,
                 wordAlpha,
                 wetness,
@@ -323,6 +357,7 @@ function renderCursiveEntryBlock(params: {
             tailX,
             cursorY,
             inkColor,
+            activeFontSize,
             inkSpread,
             lineFadeIn * totalFadeIn,
             0,
@@ -359,6 +394,7 @@ function renderCursiveEntryBlock(params: {
         xStart,
         cursorY,
         inkColor,
+        activeFontSize,
         inkSpread,
         totalFadeIn,
         0,
@@ -388,6 +424,7 @@ function renderCursiveEntryBlock(params: {
           charX,
           cursorY,
           inkColor,
+          activeFontSize,
           inkSpread,
           charAlpha,
           wetness,
@@ -473,8 +510,8 @@ export function renderPageToCanvas(params: RenderPageParams): RenderedPageResult
 
   // Subtle parchment page number in bottom outer corner
   ctx.save();
-  ctx.fillStyle = 'rgba(66, 46, 26, 0.62)';
-  ctx.font = 'italic 23px "Cormorant Garamond", Georgia, serif';
+  ctx.fillStyle = 'rgba(32, 22, 12, 0.72)';
+  ctx.font = 'italic 24px "Cormorant Garamond", Georgia, serif';
   ctx.textAlign = side === 'left' ? 'left' : 'right';
   const numX = side === 'left' ? xStart : xEnd;
   ctx.fillText(String(pageNumber), numX, height - Math.round(margins.bottom * 0.45));
@@ -490,13 +527,13 @@ export function renderPageToCanvas(params: RenderPageParams): RenderedPageResult
         height,
         xStart,
         maxWidth,
-        startY: margins.top + 36,
+        startY: margins.top + 48,
         maxBottomY: height - margins.bottom,
         entry: ue,
-        fontName: ue.fontFamily || typography.userFont || 'La Belle Aurore',
-        baseFontPx: typography.userFontSize || 22,
-        lineSpacing: typography.userLineSpacing || 1.54,
-        inkColor: ue.inkColor || '#120e0b',
+        fontName: ue.fontFamily || typography.userFont || 'Caveat',
+        baseFontPx: typography.userFontSize || 28,
+        lineSpacing: typography.userLineSpacing || 1.46,
+        inkColor: resolveInkColor(ue.inkColor || typography.userInkColor),
         inkSpread: typography.inkSpread,
         magicalEffects: typography.magicalEffects,
         isAnimating: false,
@@ -515,13 +552,13 @@ export function renderPageToCanvas(params: RenderPageParams): RenderedPageResult
         height,
         xStart,
         maxWidth,
-        startY: margins.top + 36,
+        startY: margins.top + 48,
         maxBottomY: height - margins.bottom,
         entry: te,
         fontName: te.fontFamily || typography.tomFont || 'Marck Script',
-        baseFontPx: typography.tomFontSize || 22,
-        lineSpacing: typography.tomLineSpacing || 1.58,
-        inkColor: te.inkColor || typography.tomInkColor || '#101814',
+        baseFontPx: typography.tomFontSize || 28,
+        lineSpacing: typography.tomLineSpacing || 1.48,
+        inkColor: resolveInkColor(te.inkColor || typography.tomInkColor),
         inkSpread: typography.inkSpread,
         magicalEffects: typography.magicalEffects,
         isAnimating: false,
@@ -549,13 +586,13 @@ export function renderPageToCanvas(params: RenderPageParams): RenderedPageResult
       height,
       xStart,
       maxWidth,
-      startY: margins.top + 36,
+      startY: margins.top + 48,
       maxBottomY: height - margins.bottom,
       entry: visibleUserEntry,
-      fontName: visibleUserEntry.fontFamily || typography.userFont || 'La Belle Aurore',
-      baseFontPx: typography.userFontSize || 22,
-      lineSpacing: typography.userLineSpacing || 1.54,
-      inkColor: visibleUserEntry.inkColor || typography.userInkColor || '#120e0b',
+      fontName: visibleUserEntry.fontFamily || typography.userFont || 'Caveat',
+      baseFontPx: typography.userFontSize || 28,
+      lineSpacing: typography.userLineSpacing || 1.46,
+      inkColor: resolveInkColor(visibleUserEntry.inkColor || typography.userInkColor),
       inkSpread: typography.inkSpread,
       magicalEffects: typography.magicalEffects,
       isAnimating: false,
@@ -580,13 +617,13 @@ export function renderPageToCanvas(params: RenderPageParams): RenderedPageResult
       height,
       xStart,
       maxWidth,
-      startY: margins.top + 36,
+      startY: margins.top + 48,
       maxBottomY: height - margins.bottom,
       entry: visibleTomEntry,
       fontName: visibleTomEntry.fontFamily || typography.tomFont || 'Marck Script',
-      baseFontPx: typography.tomFontSize || 22,
-      lineSpacing: typography.tomLineSpacing || 1.58,
-      inkColor: visibleTomEntry.inkColor || typography.tomInkColor || '#101814',
+      baseFontPx: typography.tomFontSize || 28,
+      lineSpacing: typography.tomLineSpacing || 1.48,
+      inkColor: resolveInkColor(visibleTomEntry.inkColor || typography.tomInkColor),
       inkSpread: typography.inkSpread,
       magicalEffects: typography.magicalEffects,
       isAnimating: isTomAnimating,

@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { LogIn, LogOut, ShieldCheck, Trash2, UploadCloud, X } from 'lucide-react';
+import { LogIn, LogOut, ShieldCheck, Sparkles, Trash2, UploadCloud, Wand2, X } from 'lucide-react';
+import { HOGWARTS_HOUSES } from '../constants/presets';
 import { useDiary } from '../contexts/DiaryContext';
+import { HogwartsHouse } from '../types/diary';
 
 export function AccountDrawer() {
   const {
@@ -9,6 +11,7 @@ export function AccountDrawer() {
     sessionMode,
     user,
     entries,
+    settings,
     signInWithGoogle,
     signOutAccount,
     clearGuestSession,
@@ -71,7 +74,35 @@ export function AccountDrawer() {
             </button>
           </div>
 
-          <div className="flex-1 space-y-5 p-5">
+          <div className="diary-scroll flex-1 space-y-5 overflow-y-auto p-5">
+            {settings.hogwartsHouse !== 'Unsorted' && (
+              <div className="border border-[#c4a872]/25 bg-[#15120e] p-4 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-display text-sm font-semibold text-[#eadbc0]">
+                    {HOGWARTS_HOUSES[settings.hogwartsHouse as Exclude<HogwartsHouse, 'Unsorted'>]?.crestSymbol}{' '}
+                    {settings.hogwartsHouse}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveDrawer('house')}
+                    className="text-[11px] text-[#c4a872] underline underline-offset-2 hover:text-[#f5ebd6]"
+                  >
+                    Change House
+                  </button>
+                </div>
+                <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[#d5c5a3]">
+                  <Wand2 className="h-3.5 w-3.5 shrink-0 text-[#c4a872]" />
+                  <span>
+                    {settings.wandLength} {settings.wandWood}, {settings.wandCore}
+                  </span>
+                </div>
+                <p className="mt-2 flex items-start gap-1.5 border-t border-[#c4a872]/15 pt-2 text-[11px] leading-relaxed text-[#b9ab92]">
+                  <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#c4a872]" />
+                  <span>{settings.wandPerk}</span>
+                </p>
+              </div>
+            )}
+
             {sessionMode === 'authenticated' && user ? (
               <div className="space-y-4">
                 <div className="flex items-center gap-3 border border-[#c4a872]/15 bg-[#16130f] p-4">

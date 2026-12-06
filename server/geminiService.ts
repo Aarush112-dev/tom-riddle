@@ -52,6 +52,10 @@ export interface RespondRequestPayload {
   }>;
   personality: PersonalityConfig;
   illegibleHandwriting?: boolean;
+  hogwartsHouse?: string;
+  wandWood?: string;
+  wandCore?: string;
+  wandPerk?: string;
 }
 
 function buildSystemInstruction(payload: RespondRequestPayload): string {
@@ -149,6 +153,14 @@ function buildSystemInstruction(payload: RespondRequestPayload): string {
           .join('\n')}`
       : '';
 
+  const houseContext = payload.hogwartsHouse && payload.hogwartsHouse !== 'Unsorted'
+    ? `\nWRITER'S HOGWARTS HOUSE: ${payload.hogwartsHouse}\n- You know the writer belongs to ${payload.hogwartsHouse}. Let your tone subtly reflect this (if Slytherin, acknowledge resourcefulness and ambition; if Gryffindor, test their bravery with cool amusement; if Ravenclaw, respect their intellect; if Hufflepuff, note their steadfast loyalty).`
+    : '';
+
+  const wandContext = payload.wandWood && payload.wandCore
+    ? `\nWRITER'S BONDED WAND & PERK:\n- Wood: ${payload.wandWood}\n- Core: ${payload.wandCore}\n- Magical Perk: ${payload.wandPerk ?? 'A balanced magical resonance.'}\n- Let this wand perk influence how you converse with the writer (Phoenix Feather tests resolve; Dragon Heartstring respects ambition; Unicorn Hair brings conversational ease; Thestral Tail Hair reveals hidden memories; Basilisk Horn brings secret kinship).`
+    : '';
+
   return `You are Tom Riddle, a sixteen-year-old consciousness preserved inside a 1943 pocket diary.
 
 IDENTITY & WRITING STYLE:
@@ -159,6 +171,8 @@ IDENTITY & WRITING STYLE:
 - NEVER sound like a modern AI assistant, NEVER use bullet lists, markdown headings, bold asterisks (**), or emojis, and NEVER recite existing copyrighted text verbatim.
 
 ${presetDirective}
+${houseContext}
+${wandContext}
 
 STYLE CALIBRATION:
 - ${lengthGuide}
@@ -181,7 +195,7 @@ Write only the concise ink words that appear on the page in direct reply.`;
 
 const PRIMARY_MODEL = 'gemini-4-hydrogen';
 const FALLBACK_MODEL = 'gemini-3.1-flash-lite';
-const PRIMARY_TIMEOUT_MS = 4500;
+const PRIMARY_TIMEOUT_MS = 2800;
 let primaryCooldownUntil = 0;
 
 function isQuotaError(err: unknown): boolean {
@@ -609,39 +623,35 @@ export async function recognizeHandwritingFromImage(
   };
 
   let responseText = '{}';
-  const primaryAc = new AbortController();
-  const primaryTimer = setTimeout(() => primaryAc.abort(), 5500);
+  const fastAc = new AbortController();
+  const fastTimer = setTimeout(() => fastAc.abort(), 3200);
 
   try {
-    if (shouldSkipPrimary()) {
-      throw new Error('429 primary cooldown active');
-    }
-    const response = await ai.models.generateContent({
-      model: PRIMARY_MODEL,
-      contents: { parts: [imagePart, textPart] },
-      config: {
-        ...schemaConfig,
-        abortSignal: primaryAc.signal,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      },
-    });
-    responseText = response.text ?? '{}';
-  } catch (err) {
-    markPrimaryRateLimited(err);
-    if (!isRetryableModelError(err)) {
-      throw err;
-    }
-    const fallbackResponse = await ai.models.generateContent({
+    const fastResponse = await ai.models.generateContent({
       model: FALLBACK_MODEL,
       contents: { parts: [imagePart, textPart] },
       config: {
         ...schemaConfig,
+        abortSignal: fastAc.signal,
         thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
       },
     });
-    responseText = fallbackResponse.text ?? '{}';
+    responseText = fastResponse.text ?? '{}';
+  } catch (err) {
+    if (!isRetryableModelError(err) || shouldSkipPrimary()) {
+      throw err;
+    }
+    const primaryResponse = await ai.models.generateContent({
+      model: PRIMARY_MODEL,
+      contents: { parts: [imagePart, textPart] },
+      config: {
+        ...schemaConfig,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      },
+    });
+    responseText = primaryResponse.text ?? '{}';
   } finally {
-    clearTimeout(primaryTimer);
+    clearTimeout(fastTimer);
   }
 
   try {
@@ -746,12 +756,11 @@ export async function recognizeLetterFromImage(
 
   let responseText = '{}';
   const attempts: Array<{ model: string; level: ThinkingLevel; timeoutMs: number; waitMs: number }> = [
-    { model: FALLBACK_MODEL, level: ThinkingLevel.MINIMAL, timeoutMs: 6500, waitMs: 0 },
-    { model: FALLBACK_MODEL, level: ThinkingLevel.MINIMAL, timeoutMs: 7000, waitMs: 250 },
+    { model: FALLBACK_MODEL, level: ThinkingLevel.MINIMAL, timeoutMs: 3600, waitMs: 0 },
+    { model: FALLBACK_MODEL, level: ThinkingLevel.MINIMAL, timeoutMs: 4500, waitMs: 120 },
     ...(!shouldSkipPrimary()
-      ? [{ model: PRIMARY_MODEL, level: ThinkingLevel.LOW, timeoutMs: 4500, waitMs: 100 }]
+      ? [{ model: PRIMARY_MODEL, level: ThinkingLevel.LOW, timeoutMs: 3600, waitMs: 60 }]
       : []),
-    { model: FALLBACK_MODEL, level: ThinkingLevel.MINIMAL, timeoutMs: 8000, waitMs: 500 },
   ];
 
   let lastErr: unknown = null;
@@ -839,7 +848,7 @@ export async function recognizeWordFromImage(
       await new Promise((r) => setTimeout(r, 250));
     }
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 7000);
+    const timer = setTimeout(() => ac.abort(), 3800);
     try {
       const response = await ai.models.generateContent({
         model: FALLBACK_MODEL,
@@ -884,6 +893,13 @@ export async function checkPhraseCompleteness(text: string): Promise<boolean> {
   // A single unpunctuated word is not yet a full phrase
   if (words.length < 2) return false;
 
+  // Fast-path obvious complete phrases so we skip an unnecessary network roundtrip
+  const obvComplete =
+    /^(hello|hi|hey|greetings|good\s+(morning|evening|night)|who\s+are\s+you|what\s+is\s+your\s+name|how\s+are\s+you|tell\s+me\s+a\s+\w+|my\s+name\s+is\s+[a-zA-Z]{2,}|i\s+am\s+[a-zA-Z]{2,})/i;
+  if (obvComplete.test(cleaned) && !OBVIOUSLY_INCOMPLETE_ENDING.test(cleaned)) {
+    return true;
+  }
+
   const ai = getAiClient();
   const prompt =
     `Determine whether this handwritten diary input is a complete phrase, greeting, question, or sentence that makes sense on its own and is ready for a reply (even without ending punctuation), OR if it is still cut off mid-thought waiting for more words.\n` +
@@ -893,7 +909,7 @@ export async function checkPhraseCompleteness(text: string): Promise<boolean> {
     `Return JSON {"isCompletePhrase": boolean}.`;
 
   const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), 3200);
+  const timer = setTimeout(() => ac.abort(), 1800);
   try {
     const response = await ai.models.generateContent({
       model: FALLBACK_MODEL,

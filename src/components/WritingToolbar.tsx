@@ -201,8 +201,8 @@ export function WritingToolbar() {
               </div>
               <input
                 type="range"
-                min={1.6}
-                max={8.0}
+                min={2.5}
+                max={12.0}
                 step={0.2}
                 value={strokeWidth}
                 onChange={(e) =>
